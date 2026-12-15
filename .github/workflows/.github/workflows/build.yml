@@ -8,10 +8,28 @@ jobs:
     container: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build 3dsx
+        run: |
+          dkp-pacman -Sy --needed --noconfirm 3ds-dev
+          if [ -f main.c ]; then mkdir -p source && mv main.c source/main.c; fi
+          make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-out
+          path: |
+            shiro3ds.elf
+            shiro3ds.3dsx
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-out
+          path: .
       - name: Install tools
         run: |
-          apt-get update -qq && apt-get install -y -qq curl unzip
-          dkp-pacman -Sy --needed --noconfirm 3ds-dev
           mkdir -p "$HOME/tools" && cd "$HOME/tools"
           curl -sSLO https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
           unzip -oq makerom-v0.19.0-ubuntu_x86_64.zip
@@ -19,10 +37,8 @@ jobs:
           cp bannertool-*/bannertool .
           chmod +x makerom bannertool
           echo "$HOME/tools" >> "$GITHUB_PATH"
-      - name: Build 3dsx and cia
+      - name: Make CIA
         run: |
-          if [ -f main.c ]; then mkdir -p source && mv main.c source/main.c; fi
-          make
           bannertool makebanner -i banner.png -a audio.wav -o banner.bnr
           bannertool makesmdh -s "shiro" -l "Chip, noise and ambient synth" -p "shiro" -i icon.png -r regionfree -o icon.icn
           makerom -f cia -target t -exefslogo -o shiro3ds.cia -elf shiro3ds.elf -rsf shiro.rsf -icon icon.icn -banner banner.bnr
