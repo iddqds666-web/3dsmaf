@@ -10,7 +10,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build 3dsx
         run: |
-          dkp-pacman -Sy --needed --noconfirm 3ds-dev
+          if [ ! -d "$DEVKITPRO/libctru" ]; then
+            for i in 1 2 3 4 5; do
+              dkp-pacman -Sy --needed --noconfirm 3ds-dev && break
+              echo "Attempt $i failed, waiting"
+              sleep $((i * 30))
+            done
+          fi
+          test -d "$DEVKITPRO/libctru" || { echo "libctru is not installed"; exit 1; }
           if [ -f main.c ]; then mkdir -p source && mv main.c source/main.c; fi
           make
       - uses: actions/upload-artifact@v4
